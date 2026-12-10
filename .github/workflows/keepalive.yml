@@ -1,0 +1,15 @@
+name: keepalive
+on:
+  schedule:
+    - cron: "0 14 */3 * *"
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase
+        run: |
+          curl -sS --fail -X POST "https://qthiuirbfqsmrjjgpvbf.supabase.co/rest/v1/rpc/ping" \
+            -H "apikey: sb_publishable_t2Y93xFHH5JtL6DhJpQtSQ_an8sRVdv" \
+            -H "Content-Type: application/json" \
+            -d '{}'
