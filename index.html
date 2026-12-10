@@ -139,7 +139,7 @@ async function sync(){
  if(later&&!tm){later=false;refetch()}
 }
 async function fetchAll(t,o){var out=[],f=0;for(;;){var r=await SB.from(t).select("*").order(o).range(f,f+999);if(r.error)throw r.error;out=out.concat(r.data);if(r.data.length<1000)return out;f+=1000}}
-function renderAll(){renderPeople();if(!$("mine").contains(document.activeElement))renderMine();renderCat();if(!$("v2").classList.contains("hide"))renderSum();search()}
+function renderAll(){renderPeople();if(!$("mine").contains(document.activeElement))renderMine();renderCat();if(!$("v2").classList.contains("hide"))renderSum();if(!$("res").contains(document.activeElement))search()}
 async function refetch(){try{
  var cl=await fetchAll("clients","name"),ct=await fetchAll("catalog","code"),st=await fetchAll("settings","key");
  var o={},n={};LAST.cl={};
