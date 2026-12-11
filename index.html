@@ -52,6 +52,7 @@ summary{cursor:pointer}
 <button id="t1" class="on">Pedido</button>
 <button id="t2">Resumen</button>
 <button id="t3">Catálogo</button>
+<button id="t4">Historial</button>
 </nav>
 
 <section id="v1">
@@ -83,7 +84,8 @@ summary{cursor:pointer}
 <div class="row" style="margin-top:8px"><b class="g" id="tot"></b><button class="pri" id="copy">Copiar</button></div>
 <div class="mu" id="msg"></div>
 </div>
-<button id="clr" style="margin-top:6px">Vaciar todos los pedidos</button>
+<div class="card adm" style="margin-top:12px"><button class="pri" id="close" style="width:100%">Cerrar campaña</button><div class="mu" id="cmsg2"></div></div>
+<button id="clr" class="adm" style="margin-top:6px">Vaciar todos los pedidos</button>
 </section>
 
 <section id="v3" class="hide">
@@ -103,6 +105,12 @@ summary{cursor:pointer}
 </div>
 <div class="mu" id="count"></div>
 <div id="list"></div>
+</section>
+
+<section id="v4" class="hide">
+<button id="hx" style="width:100%">Exportar todo el historial (CSV)</button>
+<div class="mu" id="hmsg"></div>
+<div id="hist"></div>
 </section>
 </div>
 </main>
@@ -167,6 +175,54 @@ $("go").onclick=async function(){
  $("pw").value="";enter(r.data.user)};
 $("pw").onkeydown=function(e){if(e.key==="Enter")$("go").click()};
 $("out").onclick=async function(){await SB.auth.signOut();SB.removeAllChannels();sub=false;S.orders={};S.nums={};S.cat=[];S.cur="";done=false;showLogin()};
+var H=[],cc=false;
+function dstr(d){d=new Date(d);var M=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];return("0"+d.getDate()).slice(-2)+" de "+M[d.getMonth()]+" de "+d.getFullYear()}
+function nf(v){return Number(v||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}
+function snapshot(){var cl=[],tu=0,tv=0;
+ Object.keys(S.orders).sort().forEach(function(p){var o=S.orders[p],ks=Object.keys(o);if(!ks.length)return;
+  var v=0,u=0,it=ks.map(function(c){var x=prod(c);v+=(x.p||0)*o[c];u+=o[c];return{c:c,q:o[c],l:x.l||"",n:x.n,m:x.m||"",p:x.p||0}});
+  tu+=u;tv+=v;cl.push({name:p,num:cnum(p),items:it,vol:v,units:u})});
+ return{clients:cl,units:tu,vol:tv}}
+function rsClose(){cc=false;$("close").textContent="Cerrar campaña"}
+$("close").onclick=async function(){
+ var sn=snapshot(),m=$("cmsg2");
+ if(!sn.clients.length){m.textContent="No hay pedidos que cerrar.";return}
+ if(!S.camp){m.textContent="Escribe primero el número de campaña (arriba).";return}
+ if(!cc){cc=true;$("close").textContent="Confirmar cierre";
+  m.textContent="Se guardarán "+sn.clients.length+" clientes, "+sn.units+" unidades, volumen "+nf(sn.vol)+". Luego se vaciarán los pedidos y la campaña pasará a "+((parseInt(S.camp,10)||0)+1)+". Toca otra vez para confirmar.";
+  setTimeout(rsClose,8000);return}
+ rsClose();m.textContent="Guardando campaña…";
+ try{clearTimeout(tm);await sync();
+  var r=await SB.from("campaigns").insert({num:S.camp,data:sn});if(r.error)throw r.error;
+  Object.keys(S.orders).forEach(function(p){S.orders[p]={}});
+  S.camp=String((parseInt(S.camp,10)||0)+1);$("camp").value=S.camp;save();renderSum();renderMine();
+  m.textContent="Campaña cerrada y guardada en el Historial."}
+ catch(e){m.textContent="No se pudo cerrar: "+(e&&e.message||e)}};
+async function loadHist(){$("hmsg").textContent="Cargando…";
+ try{var r=await SB.from("campaigns").select("*").order("closed_at",{ascending:false});if(r.error)throw r.error;
+  H=r.data;$("hmsg").textContent=H.length?"":"Aún no hay campañas cerradas.";renderHist()}
+ catch(e){$("hmsg").textContent="Error: "+(e&&e.message||e)}}
+function renderHist(){var h="";
+ H.forEach(function(c,i){var d=c.data||{},cl=d.clients||[];
+  h+='<div class="card"><div class="row"><div class="g"><b>Campaña '+esc(c.num)+'</b> · '+dstr(c.closed_at)+'<div class="mu">'+cl.length+' clientes · '+(d.units||0)+' unidades · Volumen '+nf(d.vol)+'</div></div><button data-v="'+i+'">Ver</button></div><div class="hide" id="hd'+i+'"></div></div>'});
+ $("hist").innerHTML=h;
+ each($("hist"),function(b){if(b.dataset.v!==undefined)b.onclick=function(){toggleH(b.dataset.v)}})}
+function toggleH(i){var el=$("hd"+i);if(!el.classList.contains("hide")){el.classList.add("hide");return}
+ var c=H[i],d=c.data||{},h="<hr>";
+ (d.clients||[]).forEach(function(x){h+='<div style="margin:8px 0"><b>'+esc(x.name)+'</b> · Cliente #'+esc(x.num)+' · '+nf(x.vol)+'</div>';
+  x.items.forEach(function(t){h+='<div class="mu">'+t.q+' × '+esc([t.l,t.n].filter(Boolean).join(" ")+(t.m?" · "+t.m:""))+' ('+esc(t.c)+') = '+nf(t.p*t.q)+'</div>'})});
+ h+='<div class="row" style="margin-top:10px"><button class="pri" data-cp="'+i+'">Copiar campaña</button><span class="mu g" id="hm'+i+'"></span></div>';
+ el.innerHTML=h;el.classList.remove("hide");
+ each(el,function(b){b.onclick=function(){copyText(campText(H[i]),$("hm"+i))}})}
+function campText(c){var d=c.data||{},L=["Campaña "+c.num+" · "+dstr(c.closed_at),"Volumen total: "+nf(d.vol),""];
+ (d.clients||[]).forEach(function(x){L.push("Cliente "+x.num,x.name,"Volumen: "+nf(x.vol));x.items.forEach(function(t){L.push(t.c+","+t.q)});L.push("")});
+ return L.join("\n").trim()}
+$("hx").onclick=function(){
+ var q=function(x){return '"'+String(x==null?"":x).replace(/"/g,'""')+'"'};
+ var L=["Campana;Fecha cierre;Cliente;Numero cliente;Codigo;Linea;Nombre;Contenido;Cantidad;Precio;Subtotal"];
+ H.forEach(function(c){((c.data||{}).clients||[]).forEach(function(x){x.items.forEach(function(t){L.push([q(c.num),q(dstr(c.closed_at)),q(x.name),q(x.num),q(t.c),q(t.l),q(t.n),q(t.m),t.q,t.p,t.p*t.q].join(";"))})})});
+ var b=new Blob(["\uFEFF"+L.join("\r\n")],{type:"text/csv;charset=utf-8"}),a=document.createElement("a");
+ a.href=URL.createObjectURL(b);a.download="historial_campanas.csv";a.click()};
 async function boot(){
  if(!window.supabase){status("No se pudo cargar el servicio. Revisa tu conexión y recarga.");showLogin();return}
  SB=supabase.createClient(URL_,KEY_);
@@ -181,9 +237,9 @@ function price(v){v=String(v||"").replace(/[^\d.,]/g,"");if(v.indexOf(",")>-1&&v
 function arm(btn,label,fn){var on=false;btn.onclick=function(){if(!on){on=true;btn.textContent="¿Seguro? Toca otra vez";setTimeout(function(){on=false;btn.textContent=label},3000);return}on=false;btn.textContent=label;fn()}}
 function each(root,fn){Array.prototype.forEach.call(root.querySelectorAll("button,input"),fn)}
 
-function tab(n){for(var i=1;i<=3;i++){$("v"+i).classList.toggle("hide",i!==n);$("t"+i).classList.toggle("on",i===n)}
- if(n===2)renderSum();if(n===3)renderCat()}
-[1,2,3].forEach(function(n){$("t"+n).onclick=function(){tab(n)}});
+function tab(n){for(var i=1;i<=4;i++){$("v"+i).classList.toggle("hide",i!==n);$("t"+i).classList.toggle("on",i===n)}
+ if(n===2)renderSum();if(n===3)renderCat();if(n===4)loadHist()}
+[1,2,3,4].forEach(function(n){$("t"+n).onclick=function(){tab(n)}});
 
 function cnum(p){return S.nums[p]||""}
 function label(p){return p+(cnum(p)?" · #"+cnum(p):"")}
