@@ -9,7 +9,8 @@ jobs:
     steps:
       - name: Ping Supabase
         run: |
-          curl -sS --fail -X POST "https://qthiuirbfqsmrjjgpvbf.supabase.co/rest/v1/rpc/ping" \
+          curl -sS --fail --retry 5 --retry-delay 30 --retry-all-errors \
+            -X POST "https://qthiuirbfqsmrjjgpvbf.supabase.co/rest/v1/rpc/ping" \
             -H "apikey: sb_publishable_t2Y93xFHH5JtL6DhJpQtSQ_an8sRVdv" \
             -H "Content-Type: application/json" \
             -d '{}'
