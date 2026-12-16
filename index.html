@@ -70,12 +70,12 @@ summary{cursor:pointer}
 </div>
 <input id="q" placeholder="Buscar producto: vainilla int…" style="margin-top:10px" autocomplete="off">
 <div id="res"></div>
-<h3 id="ptitle"></h3>
+<div class="row" style="margin:8px 0"><h3 id="ptitle" class="g" style="margin:0"></h3><button id="clrmine" class="hide">Vaciar pedido</button></div>
 <div id="mine"></div>
 </section>
 
 <section id="v2" class="hide">
-<div class="card"><button class="pri" id="copyall" style="width:100%">Copiar todo formato de campaña</button><div class="mu" id="mall"></div></div>
+<div class="card"><button class="pri" id="copyall" style="width:100%">Copiar todo (Campaña)</button><div class="mu" id="mall"></div></div>
 <div id="detail"></div>
 <div class="card">
 <b>Pedidos marcados juntos</b>
@@ -178,7 +178,8 @@ $("pw").onkeydown=function(e){if(e.key==="Enter")$("go").click()};
 $("out").onclick=async function(){await SB.auth.signOut();SB.removeAllChannels();sub=false;S.orders={};S.nums={};S.cat=[];S.cur="";done=false;showLogin()};
 var H=[],cc=false;
 function dstr(d){d=new Date(d);var M=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];return("0"+d.getDate()).slice(-2)+" de "+M[d.getMonth()]+" de "+d.getFullYear()}
-function nf(v){return Number(v||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}
+function nf(v){v=Math.round((Number(v)||0)*100)/100;return v.toLocaleString("en-US",{minimumFractionDigits:Number.isInteger(v)?0:2,maximumFractionDigits:2})}
+function money(n){return "$"+nf(n)}
 function snapshot(){var cl=[],tu=0,tv=0;
  Object.keys(S.orders).sort().forEach(function(p){var o=S.orders[p],ks=Object.keys(o);if(!ks.length)return;
   var v=0,u=0,it=ks.map(function(c){var x=prod(c);v+=(x.p||0)*o[c];u+=o[c];return{c:c,q:o[c],l:x.l||"",n:x.n,m:x.m||"",p:x.p||0,g:x.g||"",t:x.t||""}});
@@ -231,7 +232,6 @@ async function boot(){
 function $(i){return document.getElementById(i)}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function norm(s){return String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")}
-function money(n){return "$"+(Math.round(n*100)/100).toFixed(2)}
 function prod(c){for(var i=0;i<S.cat.length;i++)if(S.cat[i].c===c)return S.cat[i];return{c:c,n:c,l:"",m:"",p:0}}
 function full(p){var sn={};return [p.t,p.l,p.n].filter(function(x){var k=norm(x||"");if(!k||sn[k])return false;sn[k]=1;return true}).join(" ")+(p.m?" · "+p.m:"")+(p.g?" · "+p.g:"")}
 function price(v){v=String(v||"").replace(/[^\d.,]/g,"");if(v.indexOf(",")>-1&&v.indexOf(".")>-1)v=v.replace(/,/g,"");else v=v.replace(",",".");return parseFloat(v)||0}
@@ -263,6 +263,8 @@ $("addp").onclick=function(){var p=$("newp").value.trim();if(!p)return;if(!S.ord
  S.cur=p;$("newp").value="";$("newn").value="";$("pf").value="";save();renderPeople();renderMine()};
 $("camp").oninput=function(){this.value=this.value.replace(/\D/g,"");S.camp=this.value;save();renderSum()};
 
+arm($("clrmine"),"Vaciar pedido",function(){if(!S.cur)return;S.orders[S.cur]={};save();renderMine()});
+
 function search(){
  var t=norm($("q").value).split(/\s+/).filter(Boolean);
  if(!t.length){$("res").innerHTML="";return}
@@ -284,6 +286,7 @@ function renderMine(){
  if(h)h+='<p><b>Total: '+money(t)+'</b></p>';
  $("mine").innerHTML=h;
  each($("mine"),function(b){if(b.tagName==="INPUT"){b.onfocus=function(){b.select()};b.oninput=function(){b.value=b.value.replace(/\D/g,"")};b.onchange=function(){var n=parseInt(b.value,10)||0,o=S.orders[S.cur];if(n>0)o[b.dataset.c]=n;else delete o[b.dataset.c];save();renderMine()};return}b.onclick=function(){if(b.dataset.d==="0"){delete S.orders[S.cur][b.dataset.c];save();renderMine()}else add(b.dataset.c,+b.dataset.d)}});
+ $("clrmine").classList.toggle("hide",!S.cur||!Object.keys(o).length);
 }
 
 function copyText(txt,msg){
@@ -297,21 +300,28 @@ function cost(o){var t=0;Object.keys(o).forEach(function(c){t+=prod(c).p*o[c]});
 function fmt(p){
  var M=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"],d=new Date();
  var f=("0"+d.getDate()).slice(-2)+" de "+M[d.getMonth()]+" de "+d.getFullYear();
- var v=cost(S.orders[p]).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+ var v=nf(cost(S.orders[p]));
  return [f,"Cliente "+cnum(p),p,"","Campaña "+S.camp,"No. Pedido: ","Volumen: "+v,"A pagar: ","","Regalos","","","Envío a domicilio",S.addr||""].join("\n")}
+function fmtR(p,tag){
+ var M=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"],d=new Date();
+ var f=("0"+d.getDate()).slice(-2)+" de "+M[d.getMonth()]+" de "+d.getFullYear();
+ var v=nf(cost(S.orders[p]));
+ return [f,"Cliente "+cnum(p),p,"","*Producto "+tag+"*","Campaña "+S.camp,"No. Pedido: ","Volumen: "+v,"","Envío a domicilio",S.addr||""].join("\n")}
 function renderSum(){
  var h="",names=Object.keys(S.orders);
  names.forEach(function(p,i){var o=S.orders[p],k=Object.keys(o);
   h+='<div class="card"><div class="row"><label class="g"><input type="checkbox" style="width:auto" data-s="'+i+'"'+(S.sel[p]===false?"":" checked")+'> <b>'+esc(p)+'</b></label><b>'+money(cost(o))+'</b></div><div class="mu">'+(S.camp?"Campaña "+esc(S.camp)+" · ":"")+(cnum(p)?"Cliente #"+esc(cnum(p)):"Sin número de cliente")+'</div>';
   if(!k.length)h+='<div class="mu">Sin productos.</div>';
   k.forEach(function(c){var pr=prod(c);h+='<div class="mu">'+o[c]+' × '+esc(full(pr))+' ('+esc(c)+')'+(pr.p?" = "+money(pr.p*o[c]):"")+'</div>'});
-  if(k.length)h+='<textarea readonly style="min-height:70px;margin-top:6px">'+esc(lines(o))+'</textarea><div class="chips" style="margin-top:6px"><button class="pri" data-k="'+i+'">Copiar solo este pedido</button><button class="pri" data-f="'+i+'">Copiar formato de campaña</button></div><div class="mu" id="m'+i+'"></div>';
+  if(k.length)h+='<textarea readonly style="min-height:70px;margin-top:6px">'+esc(lines(o))+'</textarea><div class="chips" style="margin-top:6px"><button class="pri" data-k="'+i+'">Copiar solo este pedido</button><button class="pri" data-f="'+i+'">Copiar Campaña</button><button class="pri" data-re="'+i+'">Copiar RE</button><button class="pri" data-r9="'+i+'">Copiar R9</button></div><div class="mu" id="m'+i+'"></div>';
   h+='</div>'});
  $("detail").innerHTML=h||'<p class="mu">Aún no hay pedidos.</p>';
  each($("detail"),function(b){
   if(b.dataset.s!==undefined)b.onchange=function(){S.sel[names[b.dataset.s]]=b.checked;save();joined()};
   if(b.dataset.k!==undefined)b.onclick=function(){var i=b.dataset.k;copyText(lines(S.orders[names[i]]),$("m"+i))};
-  if(b.dataset.f!==undefined)b.onclick=function(){var i=b.dataset.f;copyText(fmt(names[i]),$("m"+i))}});
+  if(b.dataset.f!==undefined)b.onclick=function(){var i=b.dataset.f;copyText(fmt(names[i]),$("m"+i))};
+  if(b.dataset.re!==undefined)b.onclick=function(){var i=b.dataset.re;copyText(fmtR(names[i],"RE"),$("m"+i))};
+  if(b.dataset.r9!==undefined)b.onclick=function(){var i=b.dataset.r9;copyText(fmtR(names[i],"R9"),$("m"+i))}});
  joined();
 }
 function joined(){
@@ -323,7 +333,7 @@ $("copyall").onclick=function(){
  var M=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"],d=new Date(),bl=[];
  var f=("0"+d.getDate()).slice(-2)+" de "+M[d.getMonth()]+" de "+d.getFullYear();
  Object.keys(S.orders).forEach(function(p){var o=S.orders[p];if(!Object.keys(o).length)return;
-  bl.push(["Cliente "+cnum(p),p,"Campaña "+S.camp,"Volumen: "+cost(o).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})].join("\n"))});
+  bl.push(["Cliente "+cnum(p),p,"Campaña "+S.camp,"Volumen: "+nf(cost(o))].join("\n"))});
  if(!bl.length){$("mall").textContent="No hay clientes con productos en el pedido.";return}
  copyText(f+"\n\n"+bl.join("\n\n"),$("mall"));if($("mall").textContent==="Copiado.")$("mall").textContent="Copiados "+bl.length+" clientes."};
 arm($("clr"),"Vaciar todos los pedidos",function(){Object.keys(S.orders).forEach(function(p){S.orders[p]={}});save();renderSum();renderMine()});
