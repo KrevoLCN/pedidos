@@ -233,7 +233,7 @@ function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;
 function norm(s){return String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")}
 function money(n){return "$"+(Math.round(n*100)/100).toFixed(2)}
 function prod(c){for(var i=0;i<S.cat.length;i++)if(S.cat[i].c===c)return S.cat[i];return{c:c,n:c,l:"",m:"",p:0}}
-function full(p){return [p.t,p.l,p.n].filter(Boolean).join(" ")+(p.m?" · "+p.m:"")+(p.g?" · "+p.g:"")}
+function full(p){var sn={};return [p.t,p.l,p.n].filter(function(x){var k=norm(x||"");if(!k||sn[k])return false;sn[k]=1;return true}).join(" ")+(p.m?" · "+p.m:"")+(p.g?" · "+p.g:"")}
 function price(v){v=String(v||"").replace(/[^\d.,]/g,"");if(v.indexOf(",")>-1&&v.indexOf(".")>-1)v=v.replace(/,/g,"");else v=v.replace(",",".");return parseFloat(v)||0}
 function arm(btn,label,fn){var on=false;btn.onclick=function(){if(!on){on=true;btn.textContent="¿Seguro? Toca otra vez";setTimeout(function(){on=false;btn.textContent=label},3000);return}on=false;btn.textContent=label;fn()}}
 function each(root,fn){Array.prototype.forEach.call(root.querySelectorAll("button,input"),fn)}
