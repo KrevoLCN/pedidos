@@ -21,6 +21,7 @@ button{background:var(--card);border:1px solid var(--bd);border-radius:10px;padd
 button.on,button.pri{background:var(--ac);color:var(--acx);border-color:var(--ac)}
 input,textarea{width:100%;background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px;margin:8px 0}
+.card.active{border-color:var(--ac)}
 .row{display:flex;gap:8px;align-items:center}
 .row .g{flex:1;min-width:0}
 .mu{color:var(--mu);font-size:.85rem}
@@ -34,6 +35,7 @@ textarea{min-height:140px;font-family:ui-monospace,Menlo,monospace}
 .plist{max-height:210px;overflow-y:auto;border:1px solid var(--bd);border-radius:10px}
 .plist button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--bd);border-radius:0;background:transparent}
 .plist button.on{background:var(--ac)}
+.pick{background:transparent;border:0;padding:0;font-weight:bold;cursor:pointer;text-align:left;color:var(--tx)}
 summary{cursor:pointer}
 .noadm .adm{display:none}
 </style>
@@ -281,9 +283,10 @@ function add(c,d){
 }
 function renderMine(){
  $("ptitle").textContent=S.cur?"Pedido de "+label(S.cur):"";
- var o=S.orders[S.cur]||{},h="",t=0;
- Object.keys(o).forEach(function(c){var p=prod(c);t+=p.p*o[c];h+='<div class="card"><div>'+esc(full(p))+'</div><div class="mu">'+esc(c)+(p.p?" · "+money(p.p)+" c/u":"")+'</div><div class="row" style="margin-top:6px"><div class="q g"><button data-c="'+esc(c)+'" data-d="-1">−</button><input class="qi" inputmode="numeric" pattern="[0-9]*" value="'+o[c]+'" data-c="'+esc(c)+'" aria-label="Cantidad"><button data-c="'+esc(c)+'" data-d="1">+</button></div><button data-c="'+esc(c)+'" data-d="0">Quitar</button></div></div>'});
- if(h)h+='<p><b>Total: '+money(t)+'</b></p>';
+ var o=S.orders[S.cur]||{},h="",t=0,units=0;
+ Object.keys(o).forEach(function(c){var p=prod(c);t+=p.p*o[c];units+=o[c];h+='<div class="card"><div>'+esc(full(p))+'</div><div class="mu">'+esc(c)+(p.p?" · "+money(p.p)+" c/u":"")+'</div><div class="row" style="margin-top:6px"><div class="q g"><button data-c="'+esc(c)+'" data-d="-1">−</button><input class="qi" inputmode="numeric" pattern="[0-9]*" value="'+o[c]+'" data-c="'+esc(c)+'" aria-label="Cantidad"><button data-c="'+esc(c)+'" data-d="1">+</button></div><button data-c="'+esc(c)+'" data-d="0">Quitar</button></div></div>'});
+ var uniq=Object.keys(o).length;
+ if(h)h+='<p><b>'+uniq+' productos diferentes · '+units+' unidades · Total: '+money(t)+'</b></p>';
  $("mine").innerHTML=h;
  each($("mine"),function(b){if(b.tagName==="INPUT"){b.onfocus=function(){b.select()};b.oninput=function(){b.value=b.value.replace(/\D/g,"")};b.onchange=function(){var n=parseInt(b.value,10)||0,o=S.orders[S.cur];if(n>0)o[b.dataset.c]=n;else delete o[b.dataset.c];save();renderMine()};return}b.onclick=function(){if(b.dataset.d==="0"){delete S.orders[S.cur][b.dataset.c];save();renderMine()}else add(b.dataset.c,+b.dataset.d)}});
  $("clrmine").classList.toggle("hide",!S.cur||!Object.keys(o).length);
@@ -309,11 +312,14 @@ function fmtR(p,tag){
  return [f,"Cliente "+cnum(p),p,"","*Producto "+tag+"*","Campaña "+S.camp,"No. Pedido: ","Volumen: "+v,"","Envío a domicilio",S.addr||""].join("\n")}
 function renderSum(){
  var h="",names=Object.keys(S.orders);
- names.forEach(function(p,i){var o=S.orders[p],k=Object.keys(o);
-  h+='<div class="card"><div class="row"><label class="g"><input type="checkbox" style="width:auto" data-s="'+i+'"'+(S.sel[p]===false?"":" checked")+'> <b>'+esc(p)+'</b></label><b>'+money(cost(o))+'</b></div><div class="mu">'+(S.camp?"Campaña "+esc(S.camp)+" · ":"")+(cnum(p)?"Cliente #"+esc(cnum(p)):"Sin número de cliente")+'</div>';
+ names.forEach(function(p,i){var o=S.orders[p],k=Object.keys(o),active=(p===S.cur),units=0;
+  k.forEach(function(c){units+=o[c]});
+  var bc=active?"pri":"";
+  h+='<div class="card'+(active?" active":"")+'"><div class="row"><input type="checkbox" style="width:auto" data-s="'+i+'"'+(S.sel[p]===false?"":" checked")+'><button class="pick g" data-pick="'+i+'">'+esc(p)+'</button><b>'+money(cost(o))+'</b></div><div class="mu">'+(active?"● Seleccionado · ":"")+(S.camp?"Campaña "+esc(S.camp)+" · ":"")+(cnum(p)?"Cliente #"+esc(cnum(p)):"Sin número de cliente")+'</div>';
   if(!k.length)h+='<div class="mu">Sin productos.</div>';
+  else h+='<div class="mu">'+k.length+' productos diferentes · '+units+' unidades</div>';
   k.forEach(function(c){var pr=prod(c);h+='<div class="mu">'+o[c]+' × '+esc(full(pr))+' ('+esc(c)+')'+(pr.p?" = "+money(pr.p*o[c]):"")+'</div>'});
-  if(k.length)h+='<textarea readonly style="min-height:70px;margin-top:6px">'+esc(lines(o))+'</textarea><div class="chips" style="margin-top:6px"><button class="pri" data-k="'+i+'">Copiar solo este pedido</button><button class="pri" data-f="'+i+'">Copiar Campaña</button><button class="pri" data-re="'+i+'">Copiar RE</button><button class="pri" data-r9="'+i+'">Copiar R9</button></div><div class="mu" id="m'+i+'"></div>';
+  if(k.length)h+='<textarea readonly style="min-height:70px;margin-top:6px">'+esc(lines(o))+'</textarea><div class="chips" style="margin-top:6px"><button class="'+bc+'" data-k="'+i+'">Copiar solo este pedido</button><button class="'+bc+'" data-f="'+i+'">Copiar Campaña</button><button class="'+bc+'" data-re="'+i+'">Copiar RE</button><button class="'+bc+'" data-r9="'+i+'">Copiar R9</button></div><div class="mu" id="m'+i+'"></div>';
   h+='</div>'});
  $("detail").innerHTML=h||'<p class="mu">Aún no hay pedidos.</p>';
  each($("detail"),function(b){
@@ -321,12 +327,17 @@ function renderSum(){
   if(b.dataset.k!==undefined)b.onclick=function(){var i=b.dataset.k;copyText(lines(S.orders[names[i]]),$("m"+i))};
   if(b.dataset.f!==undefined)b.onclick=function(){var i=b.dataset.f;copyText(fmt(names[i]),$("m"+i))};
   if(b.dataset.re!==undefined)b.onclick=function(){var i=b.dataset.re;copyText(fmtR(names[i],"RE"),$("m"+i))};
-  if(b.dataset.r9!==undefined)b.onclick=function(){var i=b.dataset.r9;copyText(fmtR(names[i],"R9"),$("m"+i))}});
+  if(b.dataset.r9!==undefined)b.onclick=function(){var i=b.dataset.r9;copyText(fmtR(names[i],"R9"),$("m"+i))};
+  if(b.dataset.pick!==undefined)b.onclick=function(){S.cur=names[b.dataset.pick];save();renderPeople();renderSum()};
+ });
  joined();
 }
 function joined(){
  var t={};Object.keys(S.orders).forEach(function(p){if(S.sel[p]===false)return;Object.keys(S.orders[p]).forEach(function(c){t[c]=(t[c]||0)+S.orders[p][c]})});
- $("out").value=lines(t);$("tot").textContent="Total: "+money(cost(t));$("msg").textContent="";
+ var uniq=Object.keys(t).length,units=0;Object.keys(t).forEach(function(c){units+=t[c]});
+ $("out").value=lines(t);
+ $("tot").textContent=uniq+' productos diferentes · '+units+' unidades · Total: '+money(cost(t));
+ $("msg").textContent="";
 }
 $("copy").onclick=function(){copyText($("out").value,$("msg"))};
 $("copyall").onclick=function(){
