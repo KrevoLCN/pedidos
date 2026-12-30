@@ -1,16 +1,30 @@
 name: keepalive
+
 on:
   schedule:
-    - cron: "0 14 */3 * *"
-  workflow_dispatch:
+    - cron: '0 12 * * *'   # diario a las 06:00 CST (12:00 UTC)
+  workflow_dispatch:        # botón manual para probar desde la pestaña Actions
+
 jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
-      - name: Ping Supabase
+      - name: Insertar fila en keepalive (actividad real en Postgres)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
-          curl -sS --fail --retry 5 --retry-delay 30 --retry-all-errors \
-            -X POST "https://qthiuirbfqsmrjjgpvbf.supabase.co/rest/v1/rpc/ping" \
-            -H "apikey: sb_publishable_t2Y93xFHH5JtL6DhJpQtSQ_an8sRVdv" \
+          set -e
+          code=$(curl -sS -o /tmp/resp.txt -w "%{http_code}" -X POST \
+            "$SUPABASE_URL/rest/v1/keepalive" \
+            -H "apikey: $SUPABASE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_KEY" \
             -H "Content-Type: application/json" \
-            -d '{}'
+            -H "Prefer: return=minimal" \
+            -d '{}')
+          echo "HTTP $code"
+          cat /tmp/resp.txt
+          if [ "$code" -lt 200 ] || [ "$code" -ge 300 ]; then
+            echo "Fallo el insert (HTTP $code). Revisa tabla/RLS/key."
+            exit 1
+          fi
